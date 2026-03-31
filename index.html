@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blyott Toestelanalyse — AZ Maria Middelares</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+:root {
+  --bg:#f2f1ee; --surface:#fff; --surface2:#f7f6f3; --border:rgba(0,0,0,0.08);
+  --border2:rgba(0,0,0,0.14); --text:#1a1917; --text2:#6b6a67; --text3:#9b9a97;
+  --red:#c0392b; --red-bg:#fdf0ee; --red-bd:#e8a89f;
+  --orange:#c0650a; --orange-bg:#fef3e6; --orange-bd:#f0c080;
+  --green:#2d7a3a; --green-bg:#edf6ee; --green-bd:#8fcb97;
+  --blue:#1a5fa8; --blue-bg:#eaf2fb; --blue-bd:#90bde8;
+  --accent:#1a5fa8; --r:10px; --rl:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh;}
+
+/* TOPBAR */
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:54px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;}
+.tl{display:flex;align-items:center;gap:10px;}
+.logo{width:30px;height:30px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.logo svg{width:15px;height:15px;fill:white;}
+.t-title{font-size:14px;font-weight:600;}
+.t-sub{font-size:11px;color:var(--text3);}
+.tr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+
+/* SEARCH BAR */
+.search-wrap{position:relative;}
+.search-wrap input{width:260px;padding:7px 12px 7px 34px;border:1px solid var(--border2);border-radius:8px;font-size:13px;font-family:'DM Sans',sans-serif;background:var(--surface2);color:var(--text);outline:none;}
+.search-wrap input:focus{border-color:var(--accent);background:var(--surface);}
+.search-wrap .si{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;stroke:var(--text3);fill:none;stroke-width:2;pointer-events:none;}
+.search-dropdown{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface);border:1px solid var(--border2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.1);z-index:300;max-height:320px;overflow-y:auto;display:none;}
+.search-item{padding:9px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px;}
+.search-item:last-child{border-bottom:none;}
+.search-item:hover{background:var(--surface2);}
+.search-item .si-name{font-weight:500;color:var(--text);}
+.search-item .si-sub{font-size:11px;color:var(--text3);margin-top:1px;}
+
+/* FILTER BADGES */
+.filter-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.filter-btn{padding:5px 11px;border-radius:20px;font-size:12px;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;}
+.filter-btn:hover{background:var(--surface2);}
+.filter-btn.active{background:var(--text);color:#fff;border-color:var(--text);}
+.filter-btn.f-red.active{background:var(--red);border-color:var(--red);}
+.filter-btn.f-orange.active{background:var(--orange);border-color:var(--orange);}
+.filter-btn.f-blue.active{background:var(--blue);border-color:var(--blue);}
+
+/* UPLOAD */
+.ubtn{background:var(--accent);color:#fff;border:none;padding:7px 14px;border-radius:8px;font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+.ubtn:hover{opacity:.85;}
+#fileInput,#ohInput{display:none;}
+
+/* UPLOAD SCREEN */
+#uploadScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 54px);padding:40px;gap:20px;}
+.upload-cards{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;}
+.upload-card{background:var(--surface);border:2px dashed var(--border2);border-radius:var(--rl);padding:40px 50px;text-align:center;width:280px;cursor:pointer;transition:border-color .2s,background .2s;}
+.upload-card:hover,.upload-card.drag-over{border-color:var(--accent);background:var(--blue-bg);}
+.upload-card.done{border-style:solid;border-color:var(--green);background:var(--green-bg);}
+.uc-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;}
+.uc-icon svg{width:22px;height:22px;stroke-width:1.8;fill:none;}
+.upload-card h3{font-size:15px;font-weight:600;margin-bottom:6px;}
+.upload-card p{font-size:12px;color:var(--text2);line-height:1.6;}
+.upload-card .badge-done{display:none;font-size:11px;color:var(--green);font-weight:500;margin-top:8px;}
+.upload-card.done .badge-done{display:block;}
+#startBtn{background:var(--accent);color:#fff;border:none;padding:12px 32px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;opacity:.4;pointer-events:none;transition:opacity .2s;}
+#startBtn.ready{opacity:1;pointer-events:all;}
+#startBtn.ready:hover{opacity:.85;}
+
+/* LOADING */
+#loading{display:none;position:fixed;inset:0;background:rgba(242,241,238,.9);z-index:500;align-items:center;justify-content:center;flex-direction:column;gap:14px;}
+.spinner{width:34px;height:34px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* DASHBOARD */
+#dashboard{display:none;padding:24px 28px 60px;max-width:1300px;margin:0 auto;}
+.tabs{display:flex;gap:4px;margin-bottom:20px;flex-wrap:wrap;}
+.tab{padding:6px 15px;border-radius:8px;font-size:13px;font-weight:500;border:1px solid var(--border2);background:transparent;color:var(--text2);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;}
+.tab:hover{background:var(--surface2);color:var(--text);}
+.tab.active{background:var(--text);color:#fff;border-color:var(--text);}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:11px;margin-bottom:18px;}
+.metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:15px 17px;}
+.metric .lbl{font-size:10px;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px;}
+.metric .val{font-size:26px;font-weight:600;line-height:1;}
+.metric .sub{font-size:11px;color:var(--text2);margin-top:5px;}
+.metric.red .val{color:var(--red);}
+.metric.orange .val{color:var(--orange);}
+.metric.green .val{color:var(--green);}
+.metric.blue .val{color:var(--blue);}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+@media(max-width:780px){.grid2{grid-template-columns:1fr;}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:18px 20px;}
+.card-title{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin-bottom:14px;}
+
+/* TAG TIMELINE */
+.tag-timeline{margin-bottom:14px;}
+.tl-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.tl-row:last-child{border-bottom:none;}
+.tl-label{flex:2;color:var(--text);font-weight:500;}
+.tl-bar-wrap{flex:4;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;}
+.tl-bar{height:100%;border-radius:3px;}
+.tl-info{flex:1.5;text-align:right;font-family:'DM Mono',monospace;font-size:11px;}
+.tl-replace{font-size:10px;color:var(--text3);flex:1.5;text-align:right;}
+
+/* DEVICE TABLE */
+.data-table{width:100%;border-collapse:collapse;font-size:12px;}
+.data-table th{text-align:left;padding:6px 10px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);border-bottom:1px solid var(--border);white-space:nowrap;}
+.data-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.data-table tr:last-child td{border-bottom:none;}
+.data-table tbody tr{cursor:pointer;transition:background .1s;}
+.data-table tbody tr:hover td{background:var(--surface2);}
+.pill{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;}
+.p-red{background:var(--red-bg);color:var(--red);}
+.p-orange{background:var(--orange-bg);color:var(--orange);}
+.p-green{background:var(--green-bg);color:var(--green);}
+.p-blue{background:var(--blue-bg);color:var(--blue);}
+.p-gray{background:var(--surface2);color:var(--text2);}
+.tscroll{overflow-x:auto;}
+.chart-wrap{position:relative;width:100%;height:240px;}
+
+/* DETAIL PANEL */
+#detailOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:400;align-items:flex-start;justify-content:flex-end;}
+#detailPanel{background:var(--surface);width:480px;max-width:100vw;height:100vh;overflow-y:auto;padding:28px 26px;box-shadow:-8px 0 32px rgba(0,0,0,.12);}
+.dp-close{float:right;background:none;border:none;cursor:pointer;color:var(--text3);font-size:20px;line-height:1;padding:2px 6px;}
+.dp-close:hover{color:var(--text);}
+.dp-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:4px 10px;border-radius:20px;margin-bottom:14px;font-weight:500;}
+.dp-name{font-size:20px;font-weight:600;margin-bottom:4px;line-height:1.2;}
+.dp-code{font-size:12px;color:var(--text3);font-family:'DM Mono',monospace;margin-bottom:18px;}
+.dp-section{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin:18px 0 10px;}
+.dp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.dp-cell{background:var(--surface2);border-radius:var(--r);padding:11px 13px;}
+.dp-cell .dc-label{font-size:10px;color:var(--text3);margin-bottom:3px;}
+.dp-cell .dc-val{font-size:13px;font-weight:500;color:var(--text);}
+.dp-cell.full{grid-column:1/-1;}
+.tag-progress{margin:12px 0;background:var(--bg);border-radius:6px;height:10px;overflow:hidden;}
+.tag-progress-bar{height:100%;border-radius:6px;transition:width .4s;}
+.oh-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.oh-row:last-child{border-bottom:none;}
+.oh-label{color:var(--text2);}
+.oh-val{font-weight:500;color:var(--text);}
+
+/* WARNING BANNER */
+.warn-banner{background:var(--orange-bg);border:1px solid var(--orange-bd);border-radius:var(--r);padding:10px 14px;font-size:12px;color:var(--orange);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+
+/* NOTIF PILL */
+.notif{display:inline-flex;align-items:center;gap:4px;background:var(--red-bg);color:var(--red);border-radius:20px;font-size:11px;font-weight:600;padding:3px 8px;}
+.notif-dot{width:6px;height:6px;border-radius:50%;background:var(--red);animation:pulse 1.8s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+</head>
+<body>
+
+<div id="loading"><div class="spinner"></div><p style="color:var(--text2);font-size:13px;">Bestanden verwerken…</p></div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="tl">
+    <div class="logo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9" fill="none" stroke="white" stroke-width="2"/></svg></div>
+    <div><div class="t-title">Blyott Analyse</div><div class="t-sub">AZ Maria Middelares</div></div>
+  </div>
+  <div class="tr">
+    <div class="search-wrap" id="searchWrap" style="display:none;">
+      <svg class="si" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="searchInput" placeholder="Zoek op naam, inv.nr, locatie…" autocomplete="off">
+      <div class="search-dropdown" id="searchDrop"></div>
+    </div>
+    <div class="filter-row" id="filterRow" style="display:none;">
+      <span style="font-size:11px;color:var(--text3);">Stilstand:</span>
+      <button class="filter-btn" data-days="0" onclick="setFilter(this)">Alle</button>
+      <button class="filter-btn f-orange" data-days="1" onclick="setFilter(this)">+1 dag</button>
+      <button class="filter-btn f-orange" data-days="7" onclick="setFilter(this)">+1 week</button>
+      <button class="filter-btn f-red" data-days="14" onclick="setFilter(this)">+2 weken</button>
+      <button class="filter-btn f-red" data-days="30" onclick="setFilter(this)">+1 maand</button>
+    </div>
+    <label class="ubtn" for="fileInput">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Blyott laden
+    </label>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+  </div>
+</div>
+
+<!-- UPLOAD SCREEN -->
+<div id="uploadScreen">
+  <div style="text-align:center;margin-bottom:8px;">
+    <h2 style="font-size:22px;font-weight:600;">Blyott Toestelanalyse</h2>
+    <p style="font-size:13px;color:var(--text2);margin-top:6px;">Laad de twee bestanden om te starten</p>
+  </div>
+  <div class="upload-cards">
+    <div class="upload-card" id="dropBlyott" onclick="document.getElementById('fileInput').click()">
+      <div class="uc-icon" style="background:var(--blue-bg);">
+        <svg viewBox="0 0 24 24" stroke="var(--blue)"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      </div>
+      <h3>Blyott export</h3>
+      <p>assets-export.xlsx<br>met Activation Date & Tag Age</p>
+      <div class="badge-done">✓ Geladen</div>
+    </div>
+    <div class="upload-card" id="dropOH" onclick="document.getElementById('ohInput').click()">
+      <div class="uc-icon" style="background:var(--green-bg);">
+        <svg viewBox="0 0 24 24" stroke="var(--green)"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      </div>
+      <h3>Preventief onderhoud</h3>
+      <p>preventief_onderhoud_biotechniek.xlsm<br>met laatste & geplande onderhoud</p>
+      <div class="badge-done">✓ Geladen</div>
+    </div>
+  </div>
+  <button id="startBtn" onclick="buildDashboard()">Dashboard openen →</button>
+</div>
+<input type="file" id="ohInput" accept=".xlsx,.xlsm,.xls">
+
+<!-- DETAIL OVERLAY -->
+<div id="detailOverlay" onclick="closeDetail(event)">
+  <div id="detailPanel">
+    <button class="dp-close" onclick="closeDetail()">✕</button>
+    <div id="detailContent"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard">
+  <div class="tabs" id="tabRow"></div>
+  <div id="warnBanners"></div>
+  <div class="metrics" id="metricsGrid"></div>
+  <div class="grid2">
+    <div class="card"><div class="card-title">% in berging per categorie</div><div id="bergList"></div></div>
+    <div class="card"><div class="card-title">Blyott tag leeftijd — vervangingsplanning</div><div id="tagTimeline"></div></div>
+  </div>
+  <div class="card" style="margin-bottom:14px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;">
+      <div class="card-title" style="margin-bottom:0;">Alle toestellen</div>
+      <span id="tableCount" style="font-size:11px;color:var(--text3);"></span>
+    </div>
+    <div class="tscroll"><table class="data-table" id="mainTable"></table></div>
+  </div>
+</div>
+
+<script>
+let blyottData = [], ohData = [], allRows = [], currentView = 'all', currentFilterDays = 0;
+let blyottFile = null, ohFile = null;
+
+// ── FILE INPUTS ──
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0]){ blyottFile = e.target.files[0]; markCard('dropBlyott'); checkReady(); } });
+document.getElementById('ohInput').addEventListener('change', e => { if(e.target.files[0]){ ohFile = e.target.files[0]; markCard('dropOH'); checkReady(); } });
+
+// drag & drop
+['dropBlyott','dropOH'].forEach(id => {
+  const el = document.getElementById(id);
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    e.preventDefault(); el.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0]; if(!f) return;
+    if(id === 'dropBlyott') { blyottFile = f; markCard('dropBlyott'); }
+    else { ohFile = f; markCard('dropOH'); }
+    checkReady();
+  });
+});
+
+// also allow topbar reload
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0] && allRows.length){ blyottFile = e.target.files[0]; buildDashboard(); } });
+
+function markCard(id) { document.getElementById(id).classList.add('done'); }
+function checkReady() { if(blyottFile) document.getElementById('startBtn').classList.add('ready'); }
+
+// ── PARSE HELPERS ──
+function parseTime(t) {
+  if(!t || t==='Unknown' || t==='0m') return 0;
+  t = String(t);
+  const d=+(t.match(/(\d+)d/)||[0,0])[1], h=+(t.match(/(\d+)h/)||[0,0])[1], m=+(t.match(/(\d+)m/)||[0,0])[1];
+  return d*24+h+m/60;
+}
+function fmtH(h) {
+  if(h<1) return Math.round(h*60)+'min';
+  if(h<24) return Math.round(h)+'u';
+  const d=Math.floor(h/24),r=Math.round(h%24);
+  return d+'d'+(r>0?' '+r+'u':'');
+}
+function getDienst(loc) {
+  const u=(loc||'').toUpperCase();
+  if(u.includes('VERLOS')||/D20[1-3]/.test(u)) return 'Verloskunde';
+  if(u.includes('KRAAM')) return 'Kraamkliniek';
+  if(u.includes('NEONAT')) return 'Neonatologie';
+  return 'Overige';
+}
+function getLocType(loc) {
+  const u=(loc||'').toUpperCase();
+  if(u.includes('BERGING')) return 'berging';
+  if(u.includes('SPOELRUIMTE')) return 'spoelruimte';
+  if(u.includes('BUREAU')) return 'bureau';
+  if(u.includes('KAMER')||u.includes('VERLOSKAMER')||u.includes('SECTIOKAMER')||u.includes('ZAAL')||u.includes('DIENST')) return 'kamer';
+  return 'overig';
+}
+function parseTagAge(v) {
+  if(!v||String(v).includes('no tag')) return null;
+  const s=String(v);
+  const y=+(s.match(/(\d+)y/)||[0,0])[1], d=+(s.match(/(\d+)d/)||[0,0])[1];
+  return y+d/365;
+}
+function parseDate(v) {
+  if(!v||v==='never seen') return null;
+  const s = String(v);
+  // formats: "28-1-2025", "2025-01-28", "01/01/2025"
+  const m1 = s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if(m1) return new Date(+m1[3],+m1[2]-1,+m1[1]);
+  const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m2) return new Date(+m2[1],+m2[2]-1,+m2[3]);
+  const d = new Date(s);
+  return isNaN(d)?null:d;
+}
+function fmtDate(d) { if(!d) return '—'; return d.toLocaleDateString('nl-BE',{day:'2-digit',month:'2-digit',year:'numeric'}); }
+
+// ── BUILD DASHBOARD ──
+async function buildDashboard() {
+  document.getElementById('loading').style.display = 'flex';
+  try {
+    // Parse Blyott
+    const bArr = await readFile(blyottFile);
+    const bWb = XLSX.read(bArr,{type:'array'});
+    const bWs = bWb.Sheets[bWb.SheetNames[0]];
+    blyottData = XLSX.utils.sheet_to_json(bWs,{defval:''});
+
+    // Parse OH if available
+    ohData = {};
+    if(ohFile) {
+      const oArr = await readFile(ohFile);
+      const oWb = XLSX.read(oArr,{type:'array'});
+      const sheetName = oWb.SheetNames.find(s=>s.toLowerCase().includes('preventief'))||oWb.SheetNames[0];
+      const oWs = oWb.Sheets[sheetName];
+      const oRows = XLSX.utils.sheet_to_json(oWs,{defval:''});
+      oRows.forEach(r => {
+        const eq = String(r['Eq.nr.']||'').replace('.0','').trim();
+        if(eq) ohData[eq] = r;
+      });
+    }
+
+    // Merge
+    allRows = blyottData.map(r => {
+      const code = String(r['Code']||r['Eq.nr.']||'').trim();
+      const loc = String(r['Location']||'');
+      const oh = ohData[code] || null;
+      const tagYears = parseTagAge(r['Tag Age']);
+      const actDate = parseDate(String(r['Activation Date']||''));
+      let replaceDate = null;
+      if(actDate) { replaceDate = new Date(actDate); replaceDate.setFullYear(replaceDate.getFullYear()+4); }
+      const now = new Date();
+      const daysToReplace = replaceDate ? Math.round((replaceDate-now)/(1000*86400)) : null;
+
+      return {
+        code, id: String(r['Id']||''), type: String(r['Asset Type']||''), cat: String(r['Categories']||''),
+        loc, locType: getLocType(loc), dienst: getDienst(loc),
+        timeRaw: String(r['Time Spent on Location']||'0m'), hours: parseTime(r['Time Spent on Location']),
+        lastSeen: String(r['Time Last Seen']||''), battery: String(r['Battery %']||r['Battery']||''),
+        temp: String(r['Temperature']||''), serial: String(r['Asset Serial Number']||''),
+        manufacturer: String(r['Asset Manufacturer']||''), model: String(r['Asset Model']||''),
+        owner: String(r['Asset Owner']||''), tagId: String(r['Tag Assigned']||''),
+        tagYears, actDate, replaceDate, daysToReplace,
+        // OH data
+        ohLastDate: oh ? parseDate(String(oh['Laatste onderhoud']||'')) : null,
+        ohPlanned: oh ? (oh['Datum Gepland']||'') : null,
+        ohGeldigTot: oh ? parseDate(String(oh['Onderhoud Geldig tot']||'')) : null,
+        ohFirma: oh ? String(oh['Firma Onderhoud']||'') : '',
+        ohContract: oh ? String(oh['Soort contract']||'') : '',
+        ohDerdelaatstst: oh ? parseDate(String(oh['Derdelaatste onderhoud']||'')) : null,
+        ohVoorlaatstst: oh ? parseDate(String(oh['Voorlaatste onderhoud']||'')) : null,
+      };
+    });
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('uploadScreen').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('searchWrap').style.display = '';
+    document.getElementById('filterRow').style.display = '';
+    buildTabs();
+    renderView('all');
+    setupSearch();
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    alert('Fout: '+e.message);
+    console.error(e);
+  }
+}
+
+function readFile(f) {
+  return new Promise((res,rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = () => rej(new Error('Leesfout'));
+    r.readAsArrayBuffer(f);
+  });
+}
+
+// ── TABS ──
+function buildTabs() {
+  const tabs = ['Alle diensten','Verloskunde','Kraamkliniek','Neonatologie','Tag vervangingen'];
+  const viewMap = {'Alle diensten':'all','Verloskunde':'Verloskunde','Kraamkliniek':'Kraamkliniek','Neonatologie':'Neonatologie','Tag vervangingen':'tags'};
+  document.getElementById('tabRow').innerHTML = tabs.map(t =>
+    `<button class="tab${viewMap[t]==='all'?' active':''}" onclick="renderView('${viewMap[t]}')">${t}</button>`
+  ).join('');
+}
+
+// ── FILTER ──
+function setFilter(btn) {
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilterDays = +btn.dataset.days;
+  renderView(currentView);
+}
+
+// ── RENDER VIEW ──
+function renderView(view) {
+  currentView = view;
+  document.querySelectorAll('.tab').forEach(t => {
+    const labels={'all':'Alle diensten','Verloskunde':'Verloskunde','Kraamkliniek':'Kraamkliniek','Neonatologie':'Neonatologie','tags':'Tag vervangingen'};
+    t.classList.toggle('active', t.textContent === labels[view]);
+  });
+
+  let data = view==='all'||view==='tags' ? allRows : allRows.filter(r=>r.dienst===view);
+  if(currentFilterDays>0) data = data.filter(r=>r.hours >= currentFilterDays*24);
+
+  renderMetrics(data, view);
+  renderBergList(data);
+  renderTagTimeline(data);
+  renderTable(data, view);
+  renderWarnings(data);
+}
+
+// ── METRICS ──
+function renderMetrics(data, view) {
+  const total = data.length;
+  const inactive = data.filter(r=>['berging','bureau','spoelruimte'].includes(r.locType));
+  const bergPct = total ? Math.round(inactive.length/total*100) : 0;
+  const maxH = total ? Math.max(...data.map(r=>r.hours)) : 0;
+  const tagsExpired = data.filter(r=>r.daysToReplace!==null && r.daysToReplace<=0).length;
+  const tagsSoon = data.filter(r=>r.daysToReplace!==null && r.daysToReplace>0 && r.daysToReplace<=180).length;
+
+  document.getElementById('metricsGrid').innerHTML = `
+    <div class="metric ${bergPct>50?'red':bergPct>25?'orange':'green'}">
+      <div class="lbl">In berging / bureau</div><div class="val">${bergPct}%</div>
+      <div class="sub">${inactive.length} van ${total}</div></div>
+    <div class="metric">
+      <div class="lbl">Totaal toestellen</div><div class="val">${total}</div>
+      <div class="sub">${[...new Set(data.map(r=>r.cat).filter(Boolean))].length} categorieën</div></div>
+    <div class="metric red">
+      <div class="lbl">Langst stilstaand</div><div class="val mono" style="font-size:22px;font-family:'DM Mono'">${fmtH(maxH)}</div>
+      <div class="sub">${data.find(r=>r.hours===maxH)?.type||'—'}</div></div>
+    <div class="metric ${tagsExpired>0?'red':tagsSoon>0?'orange':'green'}">
+      <div class="lbl">Tags te vervangen</div><div class="val">${tagsExpired}</div>
+      <div class="sub">${tagsSoon} binnen 6 maanden</div></div>`;
+}
+
+// ── BERGING LIST ──
+function renderBergList(data) {
+  const byCat = {};
+  data.forEach(r => {
+    if(!r.cat) return;
+    if(!byCat[r.cat]) byCat[r.cat]={total:0,berg:0};
+    byCat[r.cat].total++;
+    if(['berging','bureau','spoelruimte'].includes(r.locType)) byCat[r.cat].berg++;
+  });
+  const sorted = Object.entries(byCat).map(([c,v])=>({c,p:Math.round(v.berg/v.total*100),...v}))
+    .filter(x=>x.total>=1).sort((a,b)=>b.p-a.p).slice(0,10);
+  document.getElementById('bergList').innerHTML = sorted.map(x => {
+    const col = x.p>60?'var(--red)':x.p>30?'var(--orange)':'var(--green)';
+    return `<div style="display:flex;align-items:center;gap:9px;padding:7px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:2;min-width:0;"><div style="font-size:12px;font-weight:500;">${x.c}</div><div style="font-size:10px;color:var(--text3);">${x.berg}/${x.total}</div></div>
+      <div style="flex:3;height:6px;background:var(--bg);border-radius:3px;overflow:hidden;"><div style="width:${x.p}%;height:100%;background:${col};border-radius:3px;"></div></div>
+      <div style="font-size:12px;font-weight:600;color:${col};min-width:32px;text-align:right;">${x.p}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ── TAG TIMELINE ──
+function renderTagTimeline(data) {
+  const now = new Date();
+  const tagged = data.filter(r=>r.tagYears!==null);
+  const buckets = [
+    {label:'Vervangen (>4j)',min:4,max:999,col:'var(--red)'},
+    {label:'3–4 jaar',min:3,max:4,col:'var(--orange)'},
+    {label:'2–3 jaar',min:2,max:3,col:'#f0c080'},
+    {label:'1–2 jaar',min:1,max:2,col:'var(--green)'},
+    {label:'0–1 jaar',min:0,max:1,col:'#8fcb97'},
+  ];
+  const maxCount = Math.max(...buckets.map(b=>tagged.filter(r=>r.tagYears>=b.min&&r.tagYears<b.max).length),1);
+  document.getElementById('tagTimeline').innerHTML = buckets.map(b => {
+    const count = tagged.filter(r=>r.tagYears>=b.min&&r.tagYears<b.max).length;
+    const pct = Math.round(count/maxCount*100);
+    return `<div class="tl-row">
+      <div class="tl-label">${b.label}</div>
+      <div class="tl-bar-wrap"><div class="tl-bar" style="width:${pct}%;background:${b.col};"></div></div>
+      <div class="tl-info" style="color:${b.col}">${count} tags</div>
+    </div>`;
+  }).join('') + `<div style="font-size:11px;color:var(--text3);margin-top:10px;">Klik op een toestel in de tabel voor vervangingsdatum</div>`;
+}
+
+// ── TABLE ──
+function renderTable(data, view) {
+  const sorted = [...data].sort((a,b)=>b.hours-a.hours);
+  const tagWarn = r => {
+    if(r.daysToReplace===null) return '';
+    if(r.daysToReplace<=0) return '<span class="pill p-red">Tag vervangen</span>';
+    if(r.daysToReplace<=180) return `<span class="pill p-orange">Tag: ${Math.round(r.daysToReplace/30)}mnd</span>`;
+    return '';
+  };
+  document.getElementById('tableCount').textContent = sorted.length + ' toestellen';
+  document.getElementById('mainTable').innerHTML = `
+    <thead><tr>
+      <th>Type</th><th>Inv.nr.</th><th>Categorie</th>${view==='all'?'<th>Dienst</th>':''}<th>Locatie</th><th>Loc.type</th><th>Stilstand</th><th>Tag</th>
+    </tr></thead>
+    <tbody>${sorted.map((r,i) => {
+      const ltCls = r.locType==='kamer'?'p-green':r.locType==='berging'?'p-red':'p-orange';
+      const ltLbl = {kamer:'Kamer',berging:'Berging',bureau:'Bureau',spoelruimte:'Spoelruimte',overig:'Overig'}[r.locType]||r.locType;
+      const hCol = r.hours>24*14?'color:var(--red);font-weight:600':r.hours>24?'color:var(--orange);font-weight:500':'';
+      return `<tr onclick="showDetail('${r.code}')">
+        <td style="font-weight:500;font-size:13px;">${r.type||'—'}</td>
+        <td style="font-family:'DM Mono';font-size:11px;color:var(--text3);">${r.code}</td>
+        <td>${r.cat||'—'}</td>
+        ${view==='all'?`<td><span class="pill p-gray">${r.dienst}</span></td>`:''}
+        <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text2);" title="${r.loc}">${r.loc}</td>
+        <td><span class="pill ${ltCls}">${ltLbl}</span></td>
+        <td style="font-family:'DM Mono';font-size:12px;${hCol}">${r.timeRaw}</td>
+        <td>${tagWarn(r)}</td>
+      </tr>`;
+    }).join('')}</tbody>`;
+}
+
+// ── WARNINGS ──
+function renderWarnings(data) {
+  const expired = data.filter(r=>r.daysToReplace!==null&&r.daysToReplace<=0);
+  const soon = data.filter(r=>r.daysToReplace!==null&&r.daysToReplace>0&&r.daysToReplace<=90);
+  let html = '';
+  if(expired.length) html += `<div class="warn-banner"><div class="notif"><div class="notif-dot"></div>${expired.length}</div><strong>${expired.length} Blyott tags zijn ouder dan 4 jaar</strong> — vervangen aanbevolen. Klik op een toestel voor details.</div>`;
+  if(soon.length) html += `<div class="warn-banner" style="background:var(--orange-bg);"><strong>${soon.length} tags</strong> bereiken de 4 jaar grens binnen 3 maanden.</div>`;
+  document.getElementById('warnBanners').innerHTML = html;
+}
+
+// ── SEARCH ──
+function setupSearch() {
+  const inp = document.getElementById('searchInput');
+  const drop = document.getElementById('searchDrop');
+  inp.addEventListener('input', () => {
+    const q = inp.value.toLowerCase().trim();
+    if(q.length<2) { drop.style.display='none'; return; }
+    const results = allRows.filter(r =>
+      r.type.toLowerCase().includes(q) || r.code.includes(q) ||
+      r.loc.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q) ||
+      r.serial.toLowerCase().includes(q)
+    ).slice(0,8);
+    if(!results.length) { drop.style.display='none'; return; }
+    drop.innerHTML = results.map(r =>
+      `<div class="search-item" onclick="showDetail('${r.code}');document.getElementById('searchInput').value='';document.getElementById('searchDrop').style.display='none';">
+        <div class="si-name">${r.type} <span style="font-family:'DM Mono';font-size:10px;color:var(--text3);">${r.code}</span></div>
+        <div class="si-sub">${r.loc} · ${r.timeRaw} stilstand${r.daysToReplace!==null&&r.daysToReplace<=0?' · ⚠ Tag vervangen':''}</div>
+      </div>`
+    ).join('');
+    drop.style.display = 'block';
+  });
+  document.addEventListener('click', e => { if(!document.getElementById('searchWrap').contains(e.target)) drop.style.display='none'; });
+}
+
+// ── DETAIL PANEL ──
+function showDetail(code) {
+  const r = allRows.find(x=>x.code===code);
+  if(!r) return;
+  const now = new Date();
+  const tagPct = r.tagYears ? Math.min(Math.round(r.tagYears/4*100),100) : 0;
+  const tagCol = tagPct>=100?'var(--red)':tagPct>=75?'var(--orange)':'var(--green)';
+  const inactive = ['berging','bureau','spoelruimte'].includes(r.locType);
+
+  let html = `
+    <span class="dp-badge ${inactive?'p-orange':'p-green'}">${inactive?'⚠ Inactief':'✓ Actief in gebruik'}</span>
+    <div class="dp-name">${r.type||'Onbekend'}</div>
+    <div class="dp-code">${r.code}${r.serial?' · S/N: '+r.serial:''}</div>
+    <div class="dp-section">Locatie & gebruik</div>
+    <div class="dp-grid">
+      <div class="dp-cell full"><div class="dc-label">Huidige locatie</div><div class="dc-val">${r.loc||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Stilstand</div><div class="dc-val" style="color:${r.hours>24*7?'var(--red)':r.hours>24?'var(--orange)':'inherit'}">${r.timeRaw}</div></div>
+      <div class="dp-cell"><div class="dc-label">Locatietype</div><div class="dc-val">${r.locType}</div></div>
+      <div class="dp-cell"><div class="dc-label">Dienst</div><div class="dc-val">${r.dienst}</div></div>
+      <div class="dp-cell"><div class="dc-label">Categorie</div><div class="dc-val">${r.cat||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Batterij</div><div class="dc-val">${r.battery||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Temperatuur</div><div class="dc-val">${r.temp||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Fabrikant / Model</div><div class="dc-val">${[r.manufacturer,r.model].filter(Boolean).join(' / ')||'—'}</div></div>
+    </div>`;
+
+  if(r.tagYears!==null) {
+    html += `
+    <div class="dp-section">Blyott tag</div>
+    <div class="dp-grid">
+      <div class="dp-cell"><div class="dc-label">Tag ID</div><div class="dc-val" style="font-family:'DM Mono';font-size:11px;">${r.tagId||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Activatiedatum</div><div class="dc-val">${fmtDate(r.actDate)}</div></div>
+      <div class="dp-cell"><div class="dc-label">Leeftijd</div><div class="dc-val">${r.tagYears?r.tagYears.toFixed(1)+'j':'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Vervangingsdatum</div><div class="dc-val" style="color:${r.daysToReplace!==null&&r.daysToReplace<=0?'var(--red)':r.daysToReplace!==null&&r.daysToReplace<=180?'var(--orange)':'inherit'}">${fmtDate(r.replaceDate)}</div></div>
+    </div>
+    <div style="margin:10px 0 4px;font-size:11px;color:var(--text3);">Tag leeftijd (0–4 jaar)</div>
+    <div class="tag-progress"><div class="tag-progress-bar" style="width:${tagPct}%;background:${tagCol};"></div></div>
+    <div style="font-size:11px;color:${tagCol};margin-top:4px;">${tagPct}% van levensduur gebruikt${r.daysToReplace!==null&&r.daysToReplace<=0?' — VERVANGEN':r.daysToReplace!==null&&r.daysToReplace<=180?' — binnen '+(Math.ceil(r.daysToReplace/30))+'mnd vervangen':''}</div>`;
+  }
+
+  if(r.ohFirma||r.ohLastDate||r.ohPlanned) {
+    const geldigOk = r.ohGeldigTot && r.ohGeldigTot > now;
+    html += `
+    <div class="dp-section">Preventief onderhoud</div>
+    <div class="dp-grid">
+      <div class="dp-cell"><div class="dc-label">Onderhoudsfirma</div><div class="dc-val">${r.ohFirma||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Contract</div><div class="dc-val">${r.ohContract||'—'}</div></div>
+      <div class="dp-cell"><div class="dc-label">Derdelaatste</div><div class="dc-val">${fmtDate(r.ohDerdelaatstst)}</div></div>
+      <div class="dp-cell"><div class="dc-label">Voorlaatste</div><div class="dc-val">${fmtDate(r.ohVoorlaatstst)}</div></div>
+      <div class="dp-cell"><div class="dc-label">Laatste onderhoud</div><div class="dc-val">${fmtDate(r.ohLastDate)}</div></div>
+      <div class="dp-cell"><div class="dc-label">Gepland</div><div class="dc-val">${r.ohPlanned||'—'}</div></div>
+      <div class="dp-cell full"><div class="dc-label">Geldig tot</div>
+        <div class="dc-val" style="color:${geldigOk?'var(--green)':'var(--red)'}">${fmtDate(r.ohGeldigTot)} ${geldigOk?'✓':'⚠ Verlopen'}</div></div>
+    </div>`;
+  } else if(ohFile) {
+    html += `<div class="dp-section">Preventief onderhoud</div><div style="font-size:12px;color:var(--text3);padding:10px 0;">Geen onderhoudsdossier gevonden voor inv.nr. ${r.code}</div>`;
+  }
+
+  document.getElementById('detailContent').innerHTML = html;
+  document.getElementById('detailOverlay').style.display = 'flex';
+}
+
+function closeDetail(e) {
+  if(!e || e.target===document.getElementById('detailOverlay') || e.currentTarget===document.querySelector('.dp-close'))
+    document.getElementById('detailOverlay').style.display = 'none';
+}
+</script>
+</body>
+</html>
